@@ -1,5 +1,6 @@
 package com.nttdata.transactions_service.service;
 
+import com.nttdata.transactions_service.config.LogContext;
 import com.nttdata.transactions_service.exception.BusinessException;
 import com.nttdata.transactions_service.model.dto.CreateTxRequest;
 import com.nttdata.transactions_service.model.entity.Account;
@@ -17,6 +18,9 @@ import reactor.core.scheduler.Schedulers;
 import java.math.BigDecimal;
 import java.time.Instant;
 
+import lombok.extern.slf4j.Slf4j;
+
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class TransactionService {
@@ -24,13 +28,29 @@ public class TransactionService {
     private final TransactionRepository txRepo;
     private final RiskService riskService;
     private final Sinks.Many<Transaction> txSink;
+    private final RiskRemoteClient riskRemoteClient;
+    private final LogContext logContext;
 
     public Mono<Transaction> create(CreateTxRequest req) {
-        return accountRepo.findByNumber(req.getAccountNumber())
-                .switchIfEmpty(Mono.error(new BusinessException("account_not_found")))
-                .flatMap(acc -> validateAndApply(acc, req))
-                .onErrorMap(IllegalStateException.class,
-                        e -> new BusinessException(e.getMessage()));
+
+        log.debug("Creating transaction {}", req);
+
+        Mono<Transaction> flow =
+                accountRepo.findByNumber(req.getAccountNumber())
+                        .switchIfEmpty(
+                                Mono.error(
+                                        new BusinessException("account_not_found")))
+                        .flatMap(acc -> validateAndApply(acc, req))
+                        .onErrorMap(
+                                IllegalStateException.class,
+                                e -> new BusinessException(e.getMessage()));
+
+        return logContext.withMdc(flow)
+                .doOnSuccess(tx ->
+                        log.info(
+                                "tx_created account={} amount={}",
+                                req.getAccountNumber(),
+                                req.getAmount()));
     }
 
     private Mono<Transaction> validateAndApply(Account acc, CreateTxRequest req) {
@@ -38,7 +58,7 @@ public class TransactionService {
         BigDecimal amount = req.getAmount();
 
         // 1) Riesgo (bloqueante envuelto -> elastic)
-        return riskService.isAllowed(acc.getCurrency(), type, amount)
+        return riskRemoteClient.isAllowed(acc.getCurrency(), type, amount)
                 .flatMap(allowed -> {
                     if (!allowed) return Mono.error(new BusinessException("risk_rejected"));
                     // 2) Reglas de negocio

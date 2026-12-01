@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<Configuration status="WARN">
+
+    <Properties>
+        <Property name="PATTERN">
+            %d{yyyy-MM-dd HH:mm:ss.SSS}
+            %-5level
+            [%X{corrId}]
+            %logger{36}
+            - %msg%n
+        </Property>
+    </Properties>
+
+    <Appenders>
+
+        <Console name="Console">
+            <PatternLayout pattern="${PATTERN}"/>
+        </Console>
+
+    </Appenders>
+
+    <Loggers>
+
+        <Root level="INFO">
+            <AppenderRef ref="Console"/>
+        </Root>
+
+        <Logger
+                name="com.nttdata.transactions_service"
+                level="DEBUG"
+                additivity="false">
+
+            <AppenderRef ref="Console"/>
+        </Logger>
+
+    </Loggers>
+
+</Configuration>
