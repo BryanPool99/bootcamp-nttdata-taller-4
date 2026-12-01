@@ -23,3 +23,21 @@ logging:
     org.springframework.r2dbc: warn
     org.springframework.data.mongodb: info
     org.hibernate.SQL: debug
+
+resilience4j:
+  circuitbreaker:
+    instances:
+      riskCb:
+        slidingWindowSize: 5
+        failureRateThreshold: 50
+
+  retry:
+    instances:
+      riskRetry:
+        maxAttempts: 3
+        waitDuration: 500ms
+
+  timelimiter:
+    instances:
+      riskTimeout:
+        timeoutDuration: 2s
